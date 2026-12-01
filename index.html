@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Blue Matrix Calculator</title>
+  <style>
+    /* =====================================================================
+       HARDCODED OBSIDIAN THEME & TRANSPARENT UI STYLING
+       ===================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      background: transparent !important;
+      border: none !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background-color: #000000 !important;
+      color: #e0f7ff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* Full-screen high-DPI Blue Matrix background canvas */
+    #matrixCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* Bottom-left creator credit pinned above matrix */
+    #creatorLabel {
+      position: fixed;
+      bottom: 10px;
+      left: 14px;
+      z-index: 20;
+      pointer-events: none;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: rgba(125, 211, 252, 0.85);
+      text-shadow: 0 0 8px rgba(0, 180, 255, 0.35);
+    }
+
+    /* Main centered calculator container */
+    .calc-shell {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 520px;
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 12px 12px 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* Subtle status message line */
+    .status-bar {
+      min-height: 18px;
+      padding: 0 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: #38bdf8;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 160ms ease;
+    }
+
+    .status-bar.show {
+      opacity: 1;
+    }
+
+    /* Expression and result display panel */
+    .display-panel {
+      padding: 8px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .display-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mode-btn {
+      cursor: pointer;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #38bdf8;
+      text-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+      transition: transform 80ms ease, color 120ms ease;
+    }
+
+    .mode-btn:hover,
+    .mode-btn:active {
+      color: #bae6fd;
+      transform: scale(0.96);
+    }
+
+    .expr-screen {
+      min-height: 22px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 14px;
+      line-height: 1.3;
+      font-weight: 500;
+      color: rgba(125, 211, 252, 0.85);
+      text-align: right;
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+
+    .expr-screen::-webkit-scrollbar {
+      display: none;
+    }
+
+    .result-screen {
+      min-height: 44px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 34px;
+      line-height: 1.15;
+      font-weight: 800;
+      color: #f0f9ff;
+      text-align: right;
+      text-shadow: 0 0 14px rgba(14, 165, 233, 0.35);
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+
+    .result-screen::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Section headers & key grids */
+    .pad-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .pad-label {
+      padding: 2px 6px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(56, 189, 248, 0.75);
+    }
+
+    .grid-sci {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 2px;
+    }
+
+    .grid-std {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 2px;
+    }
+
+    /* Transparent calculator buttons with crisp high-contrast text */
+    .key-btn {
+      cursor: pointer;
+      min-height: 42px;
+      padding: 6px 4px;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 600;
+      color: #e0f7ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-shadow: 0 0 8px rgba(0, 160, 255, 0.25);
+      transition: transform 75ms ease, color 110ms ease;
+    }
+
+    .key-btn:hover {
+      color: #ffffff;
+      text-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+    }
+
+    .key-btn:active {
+      transform: scale(0.93);
+      color: #7dd3fc;
+    }
+
+    .key-sci {
+      min-height: 36px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #7dd3fc;
+    }
+
+    .key-op {
+      font-size: 18px;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+
+    .key-action {
+      font-size: 14px;
+      font-weight: 800;
+      color: #bae6fd;
+    }
+
+    .key-eq {
+      font-size: 20px;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 0 14px rgba(56, 189, 248, 0.85);
+    }
+
+    @media (max-width: 380px) {
+      .result-screen {
+        font-size: 28px;
+      }
+      .key-btn {
+        min-height: 38px;
+        font-size: 15px;
+      }
+      .key-sci {
+        min-height: 34px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-Screen High-DPI Blue Matrix Canvas -->
+  <canvas id="matrixCanvas" aria-hidden="true"></canvas>
+
+  <!-- Bottom-Left Creator Credit -->
+  <div id="creatorLabel">created by Prince</div>
+
+  <!-- Calculator Application -->
+  <main class="calc-shell" aria-label="Scientific and Standard Calculator">
+    <div id="statusBar" class="status-bar" role="status" aria-live="polite"></div>
+
+    <!-- Display Screen -->
+    <section class="display-panel" aria-label="Display">
+      <div class="display-controls">
+        <button id="angleToggleBtn" type="button" class="mode-btn" title="Switch between Degrees and Radians">DEG</button>
+        <button id="copyResultBtn" type="button" class="mode-btn" title="Copy Result">COPY</button>
+      </div>
+      <div id="exprScreen" class="expr-screen"></div>
+      <div id="resultScreen" class="result-screen">0</div>
+    </section>
+
+    <!-- Scientific Functions Pad -->
+    <section class="pad-group" aria-label="Scientific Functions">
+      <div class="pad-label">Scientific</div>
+      <div class="grid-sci">
+        <button type="button" class="key-btn key-sci" data-token="sin(">sin</button>
+        <button type="button" class="key-btn key-sci" data-token="cos(">cos</button>
+        <button type="button" class="key-btn key-sci" data-token="tan(">tan</button>
+        <button type="button" class="key-btn key-sci" data-token="log(">log</button>
+        <button type="button" class="key-btn key-sci" data-token="ln(">ln</button>
+
+        <button type="button" class="key-btn key-sci" data-token="√(">√</button>
+        <button type="button" class="key-btn key-sci" data-token="²">x²</button>
+        <button type="button" class="key-btn key-sci" data-token="^">x^y</button>
+        <button type="button" class="key-btn key-sci" data-token="π">π</button>
+        <button type="button" class="key-btn key-sci" data-token="e">e</button>
+      </div>
+    </section>
+
+    <!-- Standard Calculator Pad -->
+    <section class="pad-group" aria-label="Standard Calculator">
+      <div class="pad-label">Standard</div>
+      <div class="grid-std">
+        <button type="button" class="key-btn key-action" id="clearBtn">C</button>
+        <button type="button" class="key-btn key-action" id="delBtn">DEL</button>
+        <button type="button" class="key-btn key-op" data-token="(">(</button>
+        <button type="button" class="key-btn key-op" data-token=")">)</button>
+
+        <button type="button" class="key-btn" data-token="7">7</button>
+        <button type="button" class="key-btn" data-token="8">8</button>
+        <button type="button" class="key-btn" data-token="9">9</button>
+        <button type="button" class="key-btn key-op" data-token="÷">÷</button>
+
+        <button type="button" class="key-btn" data-token="4">4</button>
+        <button type="button" class="key-btn" data-token="5">5</button>
+        <button type="button" class="key-btn" data-token="6">6</button>
+        <button type="button" class="key-btn key-op" data-token="×">×</button>
+
+        <button type="button" class="key-btn" data-token="1">1</button>
+        <button type="button" class="key-btn" data-token="2">2</button>
+        <button type="button" class="key-btn" data-token="3">3</button>
+        <button type="button" class="key-btn key-op" data-token="-">-</button>
+
+        <button type="button" class="key-btn key-action" id="signBtn">±</button>
+        <button type="button" class="key-btn" data-token="0">0</button>
+        <button type="button" class="key-btn" data-token=".">.</button>
+        <button type="button" class="key-btn key-op" data-token="+">+</button>
+
+        <button type="button" class="key-btn key-eq" id="eqBtn" style="grid-column: span 4;">=</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         1. HIGH-DPI BLUE MATRIX RAIN: MATH FORMULAS, BENZENE & STATIONERY
+         ===================================================================== */
+      const canvas = document.getElementById('matrixCanvas');
+      const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+
+      const MATH_FORMULAS = [
+        '∫f(x)dx',
+        '∑',
+        'π',
+        '√x',
+        'sin θ',
+        'cos θ',
+        'e^(iπ)+1=0',
+        'dy/dx',
+        'Δ'
+      ];
+
+      const VECTOR_KINDS = [
+        'benzene',
+        'compass',
+        'protractor',
+        'pencil',
+        'pen',
+        'scale'
+      ];
+
+      let viewWidth = 0;
+      let viewHeight = 0;
+      let dpr = 1;
+      let colCount = 0;
+      let streamY = [];
+      let streamSpeed = [];
+      let streamMode = [];
+      let streamFormula = [];
+      let streamVector = [];
+      let rafId = null;
+      let lastTick = 0;
+      const STEP_MS = 45;
+
+      function drawBenzeneStructure(c, x, y, strokeColor, lineWidth) {
+        c.save();
+        c.translate(x, y);
+        c.strokeStyle = strokeColor;
+        c.fillStyle = strokeColor;
+        c.lineWidth = lineWidth;
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+
+        const r = 12;
+        c.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const theta = (Math.PI / 3) * i - Math.PI / 6;
+          const px = r * Math.cos(theta);
+          const py = r * Math.sin(theta);
+          if (i === 0) c.moveTo(px, py);
+          else c.lineTo(px, py);
+        }
+        c.closePath();
+        c.stroke();
+
+        // Inner aromatic circle
+        c.beginPath();
+        c.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+        c.stroke();
+
+        // C6H6 formula tag underneath
+        c.font = '700 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+        c.textAlign = 'center';
+        c.textBaseline = 'top';
+        c.fillText('C₆H₆', 0, r + 3);
+        c.restore();
+      }
+
+      function drawCompassStructure(c, x, y, strokeColor, lineWidth) {
+        c.save();
+        c.translate(x, y);
+        c.strokeStyle = strokeColor;
+        c.fillStyle = strokeColor;
+        c.lineWidth = lineWidth;
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+
+        // Handle & hinge pivot
+        c.beginPath();
+        c.moveTo(0, -16);
+        c.lineTo(0, -11);
+        c.stroke();
+
+        c.beginPath();
+        c.arc(0, -8.5, 2.8, 0, Math.PI * 2);
+        c.stroke();
+
+        // Left and right legs
+        c.beginPath();
+        c.moveTo(-1.5, -6);
+        c.lineTo(-10.5, 13);
+        c.moveTo(1.5, -6);
+        c.lineTo(10.5, 13);
+        c.stroke();
+
+        // Arc adjuster bar
+        c.beginPath();
+        c.moveTo(-6.5, 4);
+        c.quadraticCurveTo(0, 7, 6.5, 4);
+        c.stroke();
+        c.restore();
+      }
+
+      function drawProtractorStructure(c, x, y, strokeColor, lineWidth) {
+        c.save();
+        c.translate(x, y + 4);
+        c.strokeStyle = strokeColor;
+        c.lineWidth = lineWidth;
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+
+        const radius = 14;
+        // Semicircular degree arc + baseline
+        c.beginPath();
+        c.arc(0, 0, radius, Math.PI, 0, false);
+        c.closePath();
+        c.stroke();
+
+        // Center baseline index
+        c.beginPath();
+        c.moveTo(-4, 0);
+        c.lineTo(4, 0);
+        c.moveTo(0, 0);
+        c.lineTo(0, -4);
+        c.stroke();
+
+        // Degree ticks along arc
+        for (let deg = 20; deg <= 160; deg += 20) {
+          const rad = (deg * Math.PI) / 180;
+          const inner = deg === 90 ? radius * 0.55 : radius * 0.75;
+          c.beginPath();
+          c.moveTo(-radius * Math.cos(rad), -radius * Math.sin(rad));
+          c.lineTo(-inner * Math.cos(rad), -inner * Math.sin(rad));
+          c.stroke();
+        }
+        c.restore();
+      }
+
+      function drawPencilStructure(c, x, y, strokeColor, lineWidth) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(-Math.PI / 4);
+        c.strokeStyle = strokeColor;
+        c.fillStyle = strokeColor;
+        c.lineWidth = lineWidth;
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+
+        // Eraser end, ferrule band, hexagonal barrel, conical wood tip & graphite point
+        c.beginPath();
+        c.rect(-15, -3, 3.5, 6);
+        c.rect(-11.5, -3, 2.5, 6);
+        c.rect(-9, -3, 15, 6);
+        c.stroke();
+
+        c.beginPath();
+        c.moveTo(-9, 0);
+        c.lineTo(6, 0);
+        c.moveTo(6, -3);
+        c.lineTo(15, 0);
+        c.lineTo(6, 3);
+        c.stroke();
+
+        c.beginPath();
+        c.moveTo(11.5, -1.15);
+        c.lineTo(15, 0);
+        c.lineTo(11.5, 1.15);
+        c.closePath();
+        c.fill();
+        c.restore();
+      }
+
+      function drawPenStructure(c, x, y, strokeColor, lineWidth) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(-Math.PI / 4);
+        c.strokeStyle = strokeColor;
+        c.fillStyle = strokeColor;
+        c.lineWidth = lineWidth;
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+
+        // Sleek barrel
+        c.beginPath();
+        c.roundRect(-13, -2.6, 18, 5.2, 1.5);
+        c.stroke();
+
+        // Pocket clip
+        c.beginPath();
+        c.moveTo(-10, -2.6);
+        c.lineTo(-10, -5.5);
+        c.lineTo(1, -5.5);
+        c.lineTo(1, -2.6);
+        c.stroke();
+
+        // Tapered nib
+        c.beginPath();
+        c.moveTo(5, -2.6);
+        c.lineTo(15, 0);
+        c.lineTo(5, 2.6);
+        c.stroke();
+
+        c.beginPath();
+        c.arc(1.5, 0, 1, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+
+      function drawScaleStructure(c, x, y, strokeColor, lineWidth) {
+        c.save();
+        c.translate(x, y);
+        c.strokeStyle = strokeColor;
+        c.lineWidth = lineWidth;
+        c.lineCap = 'round';
+
+        const w = 30;
+        const h = 9;
+        const left = -w / 2;
+        const top = -h / 2;
+
+        c.beginPath();
+        c.rect(left, top, w, h);
+        c.stroke();
+
+        // Graduated ruler ticks
+        for (let i = 1; i < 10; i++) {
+          const tx = left + (w / 10) * i;
+          const tickLen = i % 5 === 0 ? h * 0.65 : h * 0.4;
+          c.beginPath();
+          c.moveTo(tx, top);
+          c.lineTo(tx, top + tickLen);
+          c.stroke();
+        }
+        c.restore();
+      }
+
+      function drawVectorSymbol(c, kind, x, y, strokeColor, lineWidth) {
+        switch (kind) {
+          case 'benzene':
+            drawBenzeneStructure(c, x, y, strokeColor, lineWidth);
+            break;
+          case 'compass':
+            drawCompassStructure(c, x, y, strokeColor, lineWidth);
+            break;
+          case 'protractor':
+            drawProtractorStructure(c, x, y, strokeColor, lineWidth);
+            break;
+          case 'pencil':
+            drawPencilStructure(c, x, y, strokeColor, lineWidth);
+            break;
+          case 'pen':
+            drawPenStructure(c, x, y, strokeColor, lineWidth);
+            break;
+          case 'scale':
+          default:
+            drawScaleStructure(c, x, y, strokeColor, lineWidth);
+            break;
+        }
+      }
+
+      function randomFormula() {
+        return MATH_FORMULAS[Math.floor(Math.random() * MATH_FORMULAS.length)];
+      }
+
+      function randomVector() {
+        return VECTOR_KINDS[Math.floor(Math.random() * VECTOR_KINDS.length)];
+      }
+
+      function resizeMatrixCanvas() {
+        if (!canvas || !ctx) return;
+        viewWidth = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 360);
+        viewHeight = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 640);
+        dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+        canvas.width = Math.floor(viewWidth * dpr);
+        canvas.height = Math.floor(viewHeight * dpr);
+        canvas.style.width = viewWidth + 'px';
+        canvas.style.height = viewHeight + 'px';
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const colSpacing = 74;
+        const nextCols = Math.max(4, Math.floor(viewWidth / colSpacing));
+
+        streamY = [];
+        streamSpeed = [];
+        streamMode = [];
+        streamFormula = [];
+        streamVector = [];
+
+        for (let i = 0; i < nextCols; i++) {
+          streamY.push(Math.random() * viewHeight);
+          // Gentle, readable falling pace (px per step)
+          streamSpeed.push(1.35 + Math.random() * 1.15);
+          streamMode.push(i % 2 === 0 ? 'vector' : 'formula');
+          streamFormula.push(MATH_FORMULAS[i % MATH_FORMULAS.length]);
+          streamVector.push(VECTOR_KINDS[i % VECTOR_KINDS.length]);
+        }
+        colCount = nextCols;
+      }
+
+      function renderMatrixFrame(now) {
+        if (!canvas || !ctx) return;
+
+        if (now - lastTick >= STEP_MS) {
+          lastTick = now;
+
+          // Subtle obsidian trail fade so glyphs & structures leave clean blue trails
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+          ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+          const cellWidth = viewWidth / colCount;
+          ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace';
+          ctx.textBaseline = 'middle';
+
+          for (let i = 0; i < colCount; i++) {
+            const centerX = i * cellWidth + cellWidth * 0.5;
+            const headY = streamY[i];
+
+            // Trailing echoes above head
+            for (let trail = 3; trail >= 1; trail--) {
+              const ty = headY - trail * 44;
+              if (ty > -36 && ty < viewHeight + 36) {
+                const alpha = Math.max(0.14, 0.52 - trail * 0.12);
+                const blueTone = `rgba(0, 175, 255, ${alpha.toFixed(2)})`;
+                if ((i + trail) % 2 === 0) {
+                  const vKind = VECTOR_KINDS[(i + trail) % VECTOR_KINDS.length];
+                  drawVectorSymbol(ctx, vKind, centerX, ty, blueTone, 1.35);
+                } else {
+                  const fStr = MATH_FORMULAS[(i + trail) % MATH_FORMULAS.length];
+                  ctx.fillStyle = blueTone;
+                  ctx.textAlign = 'center';
+                  ctx.fillText(fStr, centerX, ty);
+                }
+              }
+            }
+
+            // Crisp leading structure or formula
+            if (headY > -36 && headY < viewHeight + 36) {
+              if (streamMode[i] === 'vector') {
+                drawVectorSymbol(ctx, streamVector[i], centerX, headY, '#7dd3fc', 1.65);
+              } else {
+                ctx.fillStyle = '#e0f7ff';
+                ctx.textAlign = 'center';
+                ctx.fillText(streamFormula[i], centerX, headY);
+              }
+            }
+
+            // Advance stream smoothly
+            streamY[i] += streamSpeed[i];
+
+            if (streamY[i] - 140 > viewHeight) {
+              streamY[i] = -36 - Math.random() * 140;
+              streamSpeed[i] = 1.35 + Math.random() * 1.15;
+              streamMode[i] = Math.random() < 0.55 ? 'vector' : 'formula';
+              streamFormula[i] = randomFormula();
+              streamVector[i] = randomVector();
+            }
+          }
+        }
+
+        rafId = window.requestAnimationFrame(renderMatrixFrame);
+      }
+
+      function startMatrixLoop() {
+        resizeMatrixCanvas();
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        lastTick = performance.now();
+        rafId = window.requestAnimationFrame(renderMatrixFrame);
+      }
+
+      /* =====================================================================
+         2. CALCULATOR STATE, SAFE FORMULA PARSER & EVENT HANDLERS
+         ===================================================================== */
+      const calcState = {
+        expression: '',
+        result: '0',
+        angleMode: 'DEG',
+        evaluated: false
+      };
+
+      const exprScreen = document.getElementById('exprScreen');
+      const resultScreen = document.getElementById('resultScreen');
+      const angleToggleBtn = document.getElementById('angleToggleBtn');
+      const copyResultBtn = document.getElementById('copyResultBtn');
+      const statusBar = document.getElementById('statusBar');
+
+      let statusTimeout = null;
+      function notify(msg) {
+        if (!statusBar || !msg) return;
+        statusBar.textContent = msg;
+        statusBar.classList.add('show');
+        if (statusTimeout !== null) {
+          window.clearTimeout(statusTimeout);
+        }
+        statusTimeout = window.setTimeout(() => {
+          statusBar.classList.remove('show');
+        }, 2000);
+      }
+
+      function updateScreen() {
+        if (exprScreen) {
+          exprScreen.textContent = calcState.expression;
+          exprScreen.scrollLeft = exprScreen.scrollWidth;
+        }
+        if (resultScreen) {
+          resultScreen.textContent = calcState.result;
+          resultScreen.scrollLeft = resultScreen.scrollWidth;
+        }
+        if (angleToggleBtn) {
+          angleToggleBtn.textContent = calcState.angleMode;
+        }
+      }
+
+      function formatNumber(num) {
+        if (typeof num !== 'number' || !Number.isFinite(num)) {
+          return 'Error';
+        }
+        const cleaned = Math.abs(num) < 1e-13 && num !== 0 ? 0 : Number(num.toPrecision(12));
+        if (Math.abs(cleaned) >= 1e12 || (Math.abs(cleaned) > 0 && Math.abs(cleaned) < 1e-7)) {
+          return cleaned.toExponential(6).replace(/\.?0+e/, 'e');
+        }
+        return String(cleaned);
+      }
+
+      function toAngleInput(val) {
+        return calcState.angleMode === 'DEG' ? (val * Math.PI) / 180 : val;
+      }
+
+      function fnSin(x) {
+        if (calcState.angleMode === 'DEG' && Math.abs(x % 180) === 0) return 0;
+        return Math.sin(toAngleInput(x));
+      }
+
+      function fnCos(x) {
+        if (calcState.angleMode === 'DEG' && Math.abs((x - 90) % 180) === 0) return 0;
+        return Math.cos(toAngleInput(x));
+      }
+
+      function fnTan(x) {
+        if (calcState.angleMode === 'DEG' && Math.abs((x - 90) % 180) === 0) {
+          throw new Error('Undefined');
+        }
+        return Math.tan(toAngleInput(x));
+      }
+
+      function fnLog(x) {
+        if (typeof x !== 'number' || x <= 0) throw new Error('Domain Error');
+        return Math.log10 ? Math.log10(x) : Math.log(x) / Math.LN10;
+      }
+
+      function fnLn(x) {
+        if (typeof x !== 'number' || x <= 0) throw new Error('Domain Error');
+        return Math.log(x);
+      }
+
+      function fnSqrt(x) {
+        if (typeof x !== 'number' || x < 0) throw new Error('Domain Error');
+        return Math.sqrt(x);
+      }
+
+      function evaluateExpression(raw) {
+        const trimmed = (raw || '').trim();
+        if (!trimmed) return 0;
+
+        // Balance unclosed parentheses safely
+        let openParens = 0;
+        for (let i = 0; i < trimmed.length; i++) {
+          if (trimmed[i] === '(') openParens++;
+          else if (trimmed[i] === ')') openParens--;
+          if (openParens < 0) throw new Error('Syntax Error');
+        }
+        let expr = trimmed + ')'.repeat(openParens);
+
+        // Normalize visual operators and constants
+        expr = expr
+          .replace(/×/g, '*')
+          .replace(/÷/g, '/')
+          .replace(/√\(/g, 'sqrt(')
+          .replace(/²/g, '**2')
+          .replace(/\^/g, '**')
+          .replace(/π/g, `(${Math.PI})`)
+          .replace(/(?<![a-zA-Z0-9_])e(?![a-zA-Z0-9_])/g, `(${Math.E})`);
+
+        // Implicit multiplication (e.g., 2(3), 2sin(30), )( )
+        expr = expr
+          .replace(/(\d|\))\s*\(/g, '$1*(')
+          .replace(/\)\s*(\d)/g, ')*$1')
+          .replace(/(\d)\s*(sin|cos|tan|log|ln|sqrt)\(/g, '$1*$2(');
+
+        // Whitelist check on normalized expression
+        const allowedStripped = expr
+          .replace(/\b(sin|cos|tan|log|ln|sqrt)\b/g, '')
+          .replace(/[0-9+\-*/().\s*eE]/g, '');
+
+        if (allowedStripped.length > 0) {
+          throw new Error('Syntax Error');
+        }
+
+        const evaluator = new Function(
+          'sin', 'cos', 'tan', 'log', 'ln', 'sqrt',
+          `"use strict"; return (${expr});`
+        );
+
+        const value = evaluator(fnSin, fnCos, fnTan, fnLog, fnLn, fnSqrt);
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+          throw new Error('Error');
+        }
+        return value;
+      }
+
+      function insertToken(token) {
+        if (!token) return;
+        const isBinaryOrSuffix = ['+', '-', '×', '÷', '^', '²', ')'].includes(token);
+
+        if (calcState.evaluated) {
+          if (isBinaryOrSuffix) {
+            calcState.expression = (calcState.result === 'Error' ? '0' : calcState.result) + token;
+          } else {
+            calcState.expression = token;
+          }
+          calcState.evaluated = false;
+        } else {
+          if (calcState.expression === '0' && /^[0-9.]$/.test(token)) {
+            calcState.expression = token;
+          } else {
+            calcState.expression += token;
+          }
+        }
+        updateScreen();
+      }
+
+      function clearAll() {
+        calcState.expression = '';
+        calcState.result = '0';
+        calcState.evaluated = false;
+        updateScreen();
+      }
+
+      function deleteLast() {
+        if (calcState.evaluated) {
+          clearAll();
+          return;
+        }
+        const multiTokenMatch = calcState.expression.match(/(sin\(|cos\(|tan\(|log\(|ln\(|√\()$/);
+        if (multiTokenMatch) {
+          calcState.expression = calcState.expression.slice(0, -multiTokenMatch[1].length);
+        } else {
+          calcState.expression = calcState.expression.slice(0, -1);
+        }
+        updateScreen();
+      }
+
+      function toggleSign() {
+        if (!calcState.expression) {
+          const num = parseFloat(calcState.result);
+          if (!Number.isNaN(num) && num !== 0) {
+            const flipped = formatNumber(-num);
+            calcState.result = flipped;
+            calcState.expression = flipped;
+            calcState.evaluated = false;
+            updateScreen();
+          }
+          return;
+        }
+
+        const tailMatch = calcState.expression.match(/^(.*?)([0-9]+(?:\.[0-9]+)?)$/);
+        if (tailMatch) {
+          const prefix = tailMatch[1];
+          const numStr = tailMatch[2];
+          if (prefix.endsWith('(-')) {
+            calcState.expression = prefix.slice(0, -2) + numStr;
+          } else if (prefix.endsWith('-')) {
+            calcState.expression = prefix.slice(0, -1) + '+' + numStr;
+          } else {
+            calcState.expression = prefix + '(-' + numStr + ')';
+          }
+        } else {
+          calcState.expression = '-(' + calcState.expression + ')';
+        }
+        updateScreen();
+      }
+
+      function solveExpression() {
+        if (!calcState.expression.trim()) return;
+        try {
+          const out = evaluateExpression(calcState.expression);
+          calcState.result = formatNumber(out);
+          calcState.evaluated = true;
+        } catch (_) {
+          calcState.result = 'Error';
+          calcState.evaluated = true;
+        }
+        updateScreen();
+      }
+
+      function copyCurrentResult() {
+        const text = calcState.result;
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(
+            () => notify('Copied: ' + text),
+            () => copyFallback(text)
+          );
+        } else {
+          copyFallback(text);
+        }
+      }
+
+      function copyFallback(text) {
+        try {
+          const helper = document.createElement('textarea');
+          helper.value = text;
+          helper.setAttribute('readonly', '');
+          helper.style.position = 'fixed';
+          helper.style.left = '-9999px';
+          document.body.appendChild(helper);
+          helper.select();
+          document.execCommand('copy');
+          document.body.removeChild(helper);
+          notify('Copied: ' + text);
+        } catch (_) {
+          notify('Copy unavailable');
+        }
+      }
+
+      function registerInteractions() {
+        document.querySelectorAll('[data-token]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            insertToken(btn.getAttribute('data-token') || '');
+          });
+        });
+
+        const clearBtn = document.getElementById('clearBtn');
+        const delBtn = document.getElementById('delBtn');
+        const signBtn = document.getElementById('signBtn');
+        const eqBtn = document.getElementById('eqBtn');
+
+        if (clearBtn) clearBtn.addEventListener('click', clearAll);
+        if (delBtn) delBtn.addEventListener('click', deleteLast);
+        if (signBtn) signBtn.addEventListener('click', toggleSign);
+        if (eqBtn) eqBtn.addEventListener('click', solveExpression);
+
+        if (angleToggleBtn) {
+          angleToggleBtn.addEventListener('click', () => {
+            calcState.angleMode = calcState.angleMode === 'DEG' ? 'RAD' : 'DEG';
+            updateScreen();
+            notify('Angle Mode: ' + calcState.angleMode);
+          });
+        }
+
+        if (copyResultBtn) {
+          copyResultBtn.addEventListener('click', copyCurrentResult);
+        }
+
+        window.addEventListener('keydown', (event) => {
+          const active = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+          if (active === 'input' || active === 'textarea') return;
+
+          const k = event.key;
+          if (k >= '0' && k <= '9') {
+            insertToken(k);
+          } else if (k === '.') {
+            insertToken('.');
+          } else if (k === '+') {
+            insertToken('+');
+          } else if (k === '-') {
+            insertToken('-');
+          } else if (k === '*') {
+            insertToken('×');
+          } else if (k === '/') {
+            event.preventDefault();
+            insertToken('÷');
+          } else if (k === '(' || k === ')' || k === '^') {
+            insertToken(k);
+          } else if (k === 'Enter' || k === '=') {
+            event.preventDefault();
+            solveExpression();
+          } else if (k === 'Backspace') {
+            event.preventDefault();
+            deleteLast();
+          } else if (k === 'Escape' || k === 'Delete') {
+            clearAll();
+          }
+        });
+
+        window.addEventListener('resize', resizeMatrixCanvas);
+        window.addEventListener('orientationchange', () => {
+          window.setTimeout(resizeMatrixCanvas, 120);
+        });
+      }
+
+      function bootApp() {
+        registerInteractions();
+        updateScreen();
+        startMatrixLoop();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootApp);
+      } else {
+        bootApp();
+      }
+    })();
+  </script>
+</body>
+</html>
